@@ -26,16 +26,29 @@ button:disabled { opacity: 0.5; cursor: default; }
 button[hidden] { display: none; }
 button.danger { color: var(--danger); margin-left: auto; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-#export-status { margin: 0 0 10px; padding: 6px 8px; border-radius: 6px; background: var(--btn); font-size: 12px; }
-#export-status code { font-size: 11px; word-break: break-all; }
-#export-status details { margin-top: 4px; }
-#export-status progress { width: 100%; accent-color: var(--accent); }
+.status { position: relative; margin: 0 0 10px; padding: 6px 8px; border-radius: 6px; background: var(--btn); font-size: 12px; }
+/* A closable message leaves room for its × in the top-right corner. */
+.status:has(.status-close) { padding-right: 30px; }
+.status-close {
+  position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--muted);
+}
+.status-close svg { width: 16px; height: 16px; }
+.status-close:hover { background: var(--line); color: var(--fg); }
+.status code { font-size: 11px; word-break: break-all; }
+.status details { margin-top: 4px; }
+.status ul { margin: 4px 0 0; padding-left: 18px; }
+.status progress { width: 100%; accent-color: var(--accent); }
+#ask { max-width: min(340px, calc(100vw - 48px)); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 14px; }
+#ask::backdrop { background: rgba(0, 0, 0, 0.4); }
+#ask p { margin: 0 0 12px; }
+.ask-buttons { display: flex; justify-content: flex-end; gap: 6px; }
 /* Empty selection: the hint fills the space the grid would use, centred both ways. */
 #empty { flex: 1; min-height: 0; margin: 0; padding: 0 24px; display: flex; align-items: center; justify-content: center; text-align: center; }
 #empty[hidden] { display: none; }
 #empty:not([hidden]) ~ #grid { display: none; }
 
-.actions, header, #export-status, footer { flex: none; }
+.actions, header, .status, footer { flex: none; }
 .noloc { color: var(--noloc); font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
 
 /* Masonry grid: columns built by panel.js; only the grid scrolls. */
@@ -123,5 +136,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 #v-msg { color: #fdd663; }
 #v-msg:empty { display: none; }
 #v-msg a { color: inherit; }
+#v-msg .v-fix { margin-left: 4px; padding: 2px 8px; font-size: 12px; color: #fff; background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.3); }
+#v-msg .v-fix:hover { background: rgba(255, 255, 255, 0.25); }
 footer { margin-top: 8px; font-size: 11px; }
 footer a { color: inherit; }

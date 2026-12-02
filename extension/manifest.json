@@ -42,7 +42,6 @@
         "https://photos.google.com/*"
       ],
       "js": [
-        "zip.js",
         "content.js"
       ],
       "css": [

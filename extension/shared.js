@@ -7,9 +7,14 @@
 //   "exportProgress"  -> { running, filename, total, done, failed: [{ id, error }], skipped, heartbeat, finishedAt }
 //   "sel:<photoId>"   -> selection record:
 //      { id, account, sha, url, date_local, place, latitude, longitude,
-//        thumb, preview, status: 'pending' | 'ok' | 'error', error, addedAt }
+//        thumb, preview, status: 'pending' | 'ok' | 'error', error, addedAt, imported?, ratio? }
 //      thumb   = Google's base thumbnail URL (only loads with Google cookies)
 //      preview = small WebP data URL made from it on photos.google.com, shown in the side panel (null if it couldn't be made)
+//      imported = true for photos from an imported project zip (import.js): no thumb or preview; the
+//                 side panel shows the zip's thumbnail/<sha>.webp, copied into IndexedDB (idb.js),
+//                 ratio = its height/width; Export copies its files from the zip byte for byte.
+//                 Coordinates are kept as the CSV's text, so they export exactly as imported.
+//      account = Google account index (/u/N) of the tab it was picked in; null for imported photos
 // One key per photo so selections made in different tabs never overwrite each other.
 
 export const SEL_PREFIX = 'sel:';

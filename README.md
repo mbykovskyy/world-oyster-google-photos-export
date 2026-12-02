@@ -51,10 +51,30 @@ thumbnail/<sha>.webp   longest side 400 px    (base + "=s400-rw")
 icon/<sha>.webp        96×96, centre-cropped from the 400 px thumbnail, WebP quality 0.8
 ```
 
-The export runs inside the Google Photos tab, because only pages on
-photos.google.com can fetch Google's images. Keep that tab open until the zip
-downloads. The zip is uncompressed (WebP is already compressed), and the
+The side panel builds the zip; the Google Photos tab downloads the images of photos
+picked there, because only pages on photos.google.com can fetch Google's images. Keep
+both open until the zip downloads. The zip is uncompressed (WebP is already compressed), and the
 format limits it to 4 GB, about 8,000 photos.
+
+## Import
+
+**Import** (left of Export) opens a project zip: `photos.csv` plus `photo/`,
+`thumbnail/` and `icon/<sha>.webp`, the same layout Export writes (the files may also
+sit in one folder inside the zip). Every row is checked first (columns, link, `sha`,
+date, coordinates, and all three files present); if anything is wrong nothing changes
+and the first problems are listed. Importing replaces the current selection (you're
+asked first if there is one).
+
+Nothing is fetched from Google: tiles show the zip's thumbnails, kept in the extension's
+IndexedDB. `/u/N/` is dropped from links; coordinates are kept as written. The viewer
+shows imported photos from the zip's `photo/` (read one at a time, nothing is copied);
+if the zip can't be read (moved, or Chrome needs permission again after the panel was
+reopened) it shows the thumbnail with a button to allow access or pick the zip.
+
+**Export** then writes a fresh zip with every selected photo: imported ones are copied
+byte for byte from the imported zip, photos picked in Google Photos are downloaded. If the
+side panel was closed since the import, Chrome may ask to allow access to the zip again,
+or you're asked to pick it again.
 
 ## CSV columns
 

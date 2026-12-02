@@ -17,12 +17,15 @@
   </header>
 
   <div class="actions">
+    <button id="import" type="button" title="Import a project zip (photos.csv, photo/, thumbnail/, icon/)">Import</button>
+    <input id="zip-input" type="file" accept=".zip,application/zip" hidden>
     <button id="export" type="button" class="primary" title="Export selected photos">Export</button>
     <button id="retry" type="button" hidden>Retry failed</button>
     <button id="clear" type="button" class="danger">Clear all</button>
   </div>
 
-  <p id="export-status" hidden></p>
+  <p id="import-status" class="status" hidden></p>
+  <p id="export-status" class="status" hidden></p>
   <p id="empty" class="muted">Click the World Oyster logo in the top-right corner of any photo in Google Photos. Shift+click selects a range. Selections are saved as you go.</p>
   <div id="grid"></div>
   <!-- Photo viewer: opened by clicking a tile. ←/→ step through the selection,
@@ -49,8 +52,20 @@
     </div>
   </div>
 
+  <!-- Questions: replacing the selection on import, picking the imported zip again on export. -->
+  <dialog id="ask">
+    <form method="dialog">
+      <p id="ask-text"></p>
+      <div class="ask-buttons">
+        <button value="cancel" type="submit">Cancel</button>
+        <button value="ok" type="submit" class="primary" id="ask-ok">Continue</button>
+      </div>
+    </form>
+  </dialog>
+
   <footer class="muted">Place names: <a href="https://www.geonames.org" target="_blank">GeoNames</a> (CC BY 4.0) · coordinates: <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a></footer>
 
+  <script src="zip.js"></script>
   <script type="module" src="panel.js"></script>
 </body>
 </html>

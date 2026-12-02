@@ -1,4 +1,4 @@
-import { SEL_PREFIX, loadSelection, toCsv } from './shared.js';
+import { SEL_PREFIX, loadSelection } from './shared.js';
 import { placeToCoords, placeFor } from './geo.js';
 
 const PHOTOS_ORIGIN = 'https://photos.google.com/';
@@ -30,11 +30,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true; // async response
   } else if (msg?.type === 'placeFor') {
     placeFor(msg.lat, msg.lng, msg.googlePlace).then(sendResponse, () => sendResponse(msg.googlePlace ?? null));
-    return true;
-  } else if (msg?.type === 'csv') {
-    // photos.csv content for the export zip: the given photos, oldest first.
-    const wanted = new Set(msg.ids);
-    loadSelection().then((all) => sendResponse(toCsv(all.filter((r) => wanted.has(r.id)))));
     return true;
   }
 });

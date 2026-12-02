@@ -1,11 +1,18 @@
-// Minimal ZIP writer (no compression: the contents are WebP images and a small CSV).
-// Loaded as a content script before content.js; also importable in Node for tests.
+// Minimal ZIP writer and reader, loaded as a classic script by the side panel (also
+// importable in Node for tests).
 //
 //   const zip = new ZipWriter();
-//   await zip.add('photo/abc.webp', blob);   // Blob, ArrayBuffer, Uint8Array or string
-//   const blob = zip.finish();               // application/zip Blob
+//   await zip.add('photo/abc.webp', blob);        // Blob, ArrayBuffer, Uint8Array or string
+//   zip.addStored('photo/def.webp', blob, crc);   // already-known CRC: the data isn't read
+//   const blob = zip.finish();                    // application/zip Blob
 //
-// Limits: classic ZIP (no ZIP64), so under 65,535 files and 4 GB in total.
+//   const reader = await ZipReader.open(file);    // File or Blob; reads only the directory
+//   reader.entries.get('photos.csv')              // { name, method, crc, size, ... }
+//   await reader.blob('photo/abc.webp', 'image/webp')
+//
+// The writer stores without compression (the contents are WebP images and a small CSV).
+// The reader takes stored or deflated entries. Classic ZIP only (no ZIP64), so under
+// 65,535 files and 4 GB in total.
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -38,10 +45,15 @@ class ZipWriter {
     else if (data instanceof Uint8Array) bytes = data;
     else if (data instanceof ArrayBuffer) bytes = new Uint8Array(data);
     else bytes = new Uint8Array(await data.arrayBuffer());
+    this.addStored(name, bytes, crc32(bytes));
+  }
+
+  // data: Uint8Array or Blob (e.g. a slice of another zip, which then stays on disk
+  // until the finished zip is saved); crc: CRC-32 of exactly those bytes.
+  addStored(name, data, crc) {
     const nameBytes = new TextEncoder().encode(name);
-    const crc = crc32(bytes);
-    const size = bytes.length;
-    if (this.offset + size > 0xfffffffe || this.central.length >= 0xfffe) {
+    const size = data instanceof Blob ? data.size : data.length;
+    if (this.offset + size > 0xfffffffe || this.central.length / 2 >= 0xfffe) {
       throw new Error('Export too large for a ZIP file (4 GB / 65,535 files)');
     }
 
@@ -57,7 +69,7 @@ class ZipWriter {
     local.setUint32(22, size, true);       // uncompressed size
     local.setUint16(26, nameBytes.length, true);
     local.setUint16(28, 0, true);          // extra length
-    this.parts.push(local.buffer, nameBytes, bytes);
+    this.parts.push(local.buffer, nameBytes, data);
 
     const cen = new DataView(new ArrayBuffer(46));
     cen.setUint32(0, 0x02014b50, true);    // central directory signature
@@ -91,4 +103,67 @@ class ZipWriter {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { ZipWriter, crc32 };
+class ZipReader {
+  constructor(file, entries) {
+    this.file = file;
+    this.entries = entries; // name -> { name, flags, method, crc, compressedSize, size, offset }
+  }
+
+  // Reads only the end of the file (the central directory), not the contents.
+  static async open(file) {
+    const tailLen = Math.min(file.size, 22 + 0xffff); // end record + longest comment
+    const tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer());
+    let eocd = -1;
+    for (let i = tailLen - 22; i >= 0; i--) {
+      if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('Not a zip file');
+    const count = tail.getUint16(eocd + 10, true);
+    const cdSize = tail.getUint32(eocd + 12, true);
+    const cdOffset = tail.getUint32(eocd + 16, true);
+    if (count === 0xffff || cdOffset === 0xffffffff) throw new Error('ZIP64 files (over 4 GB or 65,535 files) aren\'t supported');
+
+    const cd = new DataView(await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer());
+    const names = new TextDecoder();
+    const entries = new Map();
+    for (let p = 0, n = 0; n < count; n++) {
+      if (p + 46 > cd.byteLength || cd.getUint32(p, true) !== 0x02014b50) throw new Error('Damaged zip file');
+      const nameLen = cd.getUint16(p + 28, true);
+      const name = names.decode(new Uint8Array(cd.buffer, p + 46, nameLen));
+      entries.set(name, {
+        name,
+        flags: cd.getUint16(p + 8, true),
+        method: cd.getUint16(p + 10, true),
+        crc: cd.getUint32(p + 16, true),
+        compressedSize: cd.getUint32(p + 20, true),
+        size: cd.getUint32(p + 24, true),
+        offset: cd.getUint32(p + 42, true),
+      });
+      p += 46 + nameLen + cd.getUint16(p + 30, true) + cd.getUint16(p + 32, true);
+    }
+    return new ZipReader(file, entries);
+  }
+
+  // An entry's contents. Stored entries are a slice of the file (nothing is read yet).
+  async blob(name, type = '') {
+    const e = this.entries.get(name);
+    if (!e) throw new Error(`Missing from the zip: ${name}`);
+    if (e.flags & 1) throw new Error(`Encrypted zip entries aren't supported: ${name}`);
+    const head = new DataView(await this.file.slice(e.offset, e.offset + 30).arrayBuffer());
+    if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) throw new Error(`Damaged zip entry: ${name}`);
+    const start = e.offset + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+    const raw = this.file.slice(start, start + e.compressedSize, type);
+    if (e.method === 0) return raw;
+    if (e.method === 8) {
+      const out = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+      return type ? out.slice(0, out.size, type) : out;
+    }
+    throw new Error(`Unsupported compression (method ${e.method}): ${name}`);
+  }
+
+  async text(name) {
+    return (await this.blob(name)).text();
+  }
+}
+
+if (typeof module !== 'undefined') module.exports = { ZipWriter, ZipReader, crc32 };

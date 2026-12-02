@@ -14,14 +14,20 @@ tab. Extension pages (side panel, service worker) never load Google URLs directl
 |---|---|---|
 | `page-hook.js` | page MAIN world, `document_start` | reads Google's own grid data (fetch responses + embedded `AF_initDataCallback` data) and forwards each batch (ID, video?, thumbnail, taken time) with the view it belongs to; keeps nothing, only buffers until `content.js` is listening |
 | `page-rpc.js` | page MAIN world, `document_idle` | makes Google's internal `batchexecute` requests for `content.js` (needs `WIZ_global_data` tokens) |
-| `content.js` + `content.css` | content script (isolated world) | tile controls, viewer button, floating bar, details queue, previews, export, larger images for the panel viewer |
-| `background.js` | service worker (module) | per-tab side panel and toolbar button, badge, CSV, geocoding |
+| `content.js` + `content.css` | content script (isolated world) | tile controls, viewer button, floating bar, details queue, previews, larger images for the panel viewer, the image files of picked photos for Export |
+| `background.js` | service worker (module) | per-tab side panel and toolbar button, badge, geocoding |
 | `geo.js` | imported by `background.js` | OpenStreetMap Nominatim (place → coords, 1 req/s, cached) and offline GeoNames (`data/places.tsv`, coords → place) |
-| `panel.html/js/css` | side panel (per tab) | masonry grid of the selection, photo viewer, export progress |
+| `panel.html/js/css` | side panel (per tab) | masonry grid of the selection, photo viewer, project zip import, Export (builds the zip) |
+| `import.js` | imported by panel | project zip checks: where `photos.csv` is, every row and its three files, WebP sizes |
+| `idb.js` | imported by panel | IndexedDB: imported photos' thumbnails (by sha) and the imported zip's file handle |
 | `shared.js` | imported by panel + background | storage layout, export columns, CSV |
-| `zip.js` | content script | store-only zip writer |
+| `zip.js` | side panel (classic script) | zip writer (stored) and reader (stored or deflated), byte-for-byte entry copies |
 
 The data model, one `sel:<photoId>` key per photo in `chrome.storage.local`, is documented at the top of `shared.js`.
+
+A **project** is a zip with `photos.csv` and `photo/`, `thumbnail/`, `icon/<sha>.webp`, the
+layout Export writes. Imported photos have `imported: true`; their files are copied from the
+imported zip on export, never re-downloaded or re-encoded.
 
 ## Rules
 

@@ -361,12 +361,9 @@
     }
   }
 
-  // ---------- export: one zip with photos.csv + photo/, thumbnail/, icon/ ----------
-  // Runs here because only photos.google.com pages can fetch Google's images.
-  // One progress step per photo; progress is kept in storage under "exportProgress"
-  // so the side panel can show it (and survive being closed and reopened).
-
-  let exporting = false;
+  // ---------- export files ----------
+  // The side panel builds the export zip; this page only downloads the images of photos
+  // picked in Google Photos, because only photos.google.com pages can fetch them.
 
   // The three sizes for one photo: 2048 px and 400 px longest side (Google resizes),
   // and a 96×96 centre crop of the 400 px thumbnail at WebP quality 0.8.
@@ -376,73 +373,6 @@
     const thumbnail = await asWebp(await fetchImage(rec.thumb, rec.account, 's400-rw'));
     const icon = await encodeWebp(thumbnail, 96, 96, 0.8, centreSquare);
     return { photo, thumbnail, icon };
-  }
-
-  function saveBlob(blob, filename) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.style.display = 'none';
-    document.documentElement.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  }
-
-  async function runExport() {
-    if (exporting) return;
-    exporting = true;
-    const all = [...records.values()];
-    const ready = all.filter((r) => r.status === 'ok' && r.sha && r.thumb)
-      .sort((a, b) => (a.date_local || '').localeCompare(b.date_local || ''));
-    const d = new Date();
-    const pad2 = (n) => String(n).padStart(2, '0');
-    const filename = `world-oyster-export-${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}.zip`;
-    const progress = {
-      running: true, filename, total: ready.length, done: 0, failed: [],
-      skipped: all.length - ready.length, heartbeat: Date.now(), finishedAt: null,
-    };
-    const save = () => chrome.storage.local.set({ exportProgress: { ...progress, heartbeat: Date.now() } });
-    await save();
-
-    // Fetch two photos at a time, but add them to the zip in date order.
-    const results = new Array(ready.length);
-    let next = 0;
-    const worker = async () => {
-      while (next < ready.length) {
-        const i = next++;
-        try {
-          results[i] = await photoFiles(ready[i]);
-        } catch (err) {
-          results[i] = null;
-          progress.failed.push({ id: ready[i].id, error: String(err.message || err) });
-        }
-        progress.done++;
-        await save();
-      }
-    };
-    try {
-      await Promise.all([worker(), worker()]);
-      const exported = ready.filter((r, i) => results[i]);
-      if (!exported.length) throw new Error('No photos could be exported');
-      const zip = new ZipWriter(d);
-      const csv = await chrome.runtime.sendMessage({ type: 'csv', ids: exported.map((r) => r.id) });
-      await zip.add('photos.csv', csv);
-      for (const [i, rec] of ready.entries()) {
-        if (!results[i]) continue;
-        for (const dir of ['photo', 'thumbnail', 'icon']) await zip.add(`${dir}/${rec.sha}.webp`, results[i][dir]);
-        results[i] = null; // let the blobs go once they're in the zip
-        if (i % 25 === 0) await save(); // heartbeat, so the side panel knows we're still zipping
-      }
-      saveBlob(zip.finish(), filename);
-    } catch (err) {
-      progress.error = String(err.message || err);
-    } finally {
-      progress.running = false;
-      progress.finishedAt = Date.now();
-      await save();
-      exporting = false;
-    }
   }
 
   // Sizes the side panel's photo viewer may ask for (longest side, px).
@@ -458,10 +388,16 @@
         .then((dataUrl) => sendResponse({ dataUrl }), (e) => sendResponse({ error: String(e.message || e) }));
       return true; // responds asynchronously
     }
-    if (msg?.type !== 'export') return;
-    if (!loggedIn) return sendResponse({ error: 'Not signed in to Google Photos in this tab' });
-    sendResponse({ started: !exporting });
-    runExport();
+    // The three export files of one picked photo, as data URLs (messages carry only JSON).
+    if (msg?.type === 'exportFiles') {
+      const rec = records.get(msg.id);
+      if (!loggedIn) return sendResponse({ error: 'Not signed in to Google Photos in this tab' });
+      if (!rec?.thumb) return sendResponse({ error: 'No image address saved for this photo' });
+      photoFiles(rec)
+        .then(async (f) => ({ photo: await blobToDataUrl(f.photo), thumbnail: await blobToDataUrl(f.thumbnail), icon: await blobToDataUrl(f.icon) }))
+        .then(sendResponse, (e) => sendResponse({ error: String(e.message || e) }));
+      return true;
+    }
   });
 
   // ---------- storage ----------
