@@ -102,8 +102,10 @@ Things the extension does on its own that are easy to miss.
   update the counter and the ←/→ arrows, and it closes if the photo shown is removed.
 - Larger images are sized to the screen's pixel density (800–2048 px). The last 12 are
   kept in memory and the photos either side are loaded ahead, so ←/→ is instant.
-- Removing a photo in the viewer moves on to the next (older) one, and closes the viewer
-  when none is left.
+- Removing a photo in the viewer moves on to the next one (the one → shows), and closes
+  the viewer when none is left.
+- The sort button (newest first / oldest first, by date taken) applies to the grid and the
+  viewer, is shared by all panels, and is remembered when the panel is reopened.
 - Clear all needs a second click within 3 seconds. It also clears the last export's notes,
   unless an export is running.
 - "Retry N failed" appears only when some photos' details couldn't be loaded.

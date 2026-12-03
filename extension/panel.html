@@ -17,10 +17,11 @@
   </header>
 
   <div class="actions">
-    <button id="import" type="button" title="Import a project zip (photos.csv, photo/, thumbnail/, icon/)">Import</button>
+    <button id="import" type="button" title="Import selected photos">Import</button>
     <input id="zip-input" type="file" accept=".zip,application/zip" hidden>
     <button id="export" type="button" class="primary" title="Export selected photos">Export</button>
     <button id="retry" type="button" hidden>Retry failed</button>
+    <button id="sort" type="button" class="sort"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/></svg><span id="sort-label">Newest</span></button>
     <button id="clear" type="button" class="danger">Clear all</button>
   </div>
 

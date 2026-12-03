@@ -137,21 +137,24 @@ async function render() {
       localThumbs = await thumbUrls();
     }
   }
-  const built = await Promise.all(records.slice().reverse().map(tile));
+  $('sort').disabled = records.length < 2;
+  const ordered = newestFirst ? records.slice().reverse() : records;
+  const built = await Promise.all(ordered.map(tile));
   if (seq !== renderSeq) return; // a newer render started while images decoded
 
-  // Keep the scroll position across re-renders.
+  // Keep the scroll position across re-renders; a new sort order starts at the top.
   const grid = $('grid');
-  const scroll = grid.scrollTop;
+  const scroll = sortChanged ? 0 : grid.scrollTop;
+  sortChanged = false;
   tiles = built;
   layout(true);
   grid.scrollTop = scroll;
 
   scheduleThumbCleanup(all);
 
-  // The viewer steps through photos in the grid's order (newest first).
+  // The viewer steps through photos in the grid's order.
   byId = new Map(records.map((r) => [r.id, r]));
-  viewerIds = records.map((r) => r.id).reverse();
+  viewerIds = ordered.map((r) => r.id);
   if (!$('viewer').hidden) {
     const i = viewerIds.indexOf(currentId);
     if (i < 0) closeViewer();
@@ -346,7 +349,7 @@ function step(delta) {
   if (i >= 0 && i < viewerIds.length) showPhoto(i, true);
 }
 
-// Deselecting moves on to the next photo (the one → shows: older), or the previous one
+// Deselecting moves on to the next photo (the one → shows), or the previous one
 // if it was the last; closes the viewer when nothing is left.
 function deselectCurrent() {
   if (!currentId) return;
@@ -784,12 +787,37 @@ function scheduleThumbCleanup(all) {
 
 $('enabled').onchange = (e) => chrome.storage.local.set({ enabled: e.target.checked });
 
+// ---------- sort order ----------
+// By date taken: newest first (default) or oldest first. Kept in storage ("sortOrder"),
+// so every panel uses the same order and it survives reopening the panel.
+
+let newestFirst = true;
+let sortChanged = false;
+
+function renderSort() {
+  const btn = $('sort');
+  $('sort-label').textContent = newestFirst ? 'Newest' : 'Oldest';
+  btn.classList.toggle('oldest', !newestFirst);
+  btn.title = newestFirst ? 'Sorted by date, newest first. Click for oldest first' : 'Sorted by date, oldest first. Click for newest first';
+}
+
+$('sort').onclick = () => chrome.storage.local.set({ sortOrder: newestFirst ? 'oldest' : 'newest' });
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if ('enabled' in changes) $('enabled').checked = changes.enabled.newValue !== false;
   if ('exportProgress' in changes) renderExport(changes.exportProgress.newValue);
-  if (Object.keys(changes).some((k) => k.startsWith(SEL_PREFIX))) render();
+  if ('sortOrder' in changes) {
+    newestFirst = changes.sortOrder.newValue !== 'oldest';
+    sortChanged = true;
+    renderSort();
+  }
+  if ('sortOrder' in changes || Object.keys(changes).some((k) => k.startsWith(SEL_PREFIX))) render();
 });
 
-chrome.storage.local.get('enabled').then(({ enabled }) => { $('enabled').checked = enabled !== false; });
-render();
+chrome.storage.local.get(['enabled', 'sortOrder']).then(({ enabled, sortOrder }) => {
+  $('enabled').checked = enabled !== false;
+  newestFirst = sortOrder !== 'oldest';
+  renderSort();
+  render();
+});

@@ -3,6 +3,7 @@
 //
 // Storage layout in chrome.storage.local:
 //   "enabled"         -> boolean (default true): show the selection overlay on Google Photos
+//   "sortOrder"       -> 'newest' (default) | 'oldest': the side panel's tile and viewer order
 //   "geo:<query>"     -> cached OpenStreetMap geocode { lat, lng } or null
 //   "exportProgress"  -> { running, filename, total, done, failed: [{ id, error }], skipped, heartbeat, finishedAt }
 //   "sel:<photoId>"   -> selection record:

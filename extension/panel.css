@@ -20,11 +20,16 @@ h1 .logo { width: 22px; height: 22px; }
 #count .noloc { color: var(--noloc); font-weight: 600; }
 .switch { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .switch input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-.actions { display: flex; gap: 6px; margin-bottom: 10px; }
-button { font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+button { white-space: nowrap; font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
 button[hidden] { display: none; }
-button.danger { color: var(--danger); margin-left: auto; }
+button.danger { color: var(--danger); }
+/* Sort order: the Material "sort" icon, its long line at the top for newest first and
+   flipped for oldest first, with the current order as the label. */
+button.sort { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+button.sort svg { width: 16px; height: 16px; flex: none; }
+button.sort.oldest svg { transform: scaleY(-1); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .status { position: relative; margin: 0 0 10px; padding: 6px 8px; border-radius: 6px; background: var(--btn); font-size: 12px; }
 /* A closable message leaves room for its × in the top-right corner. */
