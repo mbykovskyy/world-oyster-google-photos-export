@@ -76,6 +76,55 @@ byte for byte from the imported zip, photos picked in Google Photos are download
 side panel was closed since the import, Chrome may ask to allow access to the zip again,
 or you're asked to pick it again.
 
+## Behaviour details
+
+Things the extension does on its own that are easy to miss.
+
+**Picking in Google Photos**
+
+- Location, when a photo has no GPS: Google's own location, then Google's place name
+  looked up on OpenStreetMap, then the nearest located photo taken the same day. A
+  missing or country-only place name ("United States") becomes the nearest GeoNames town.
+- Details load in the background, three photos at a time, only for the account the tab
+  is signed into. Photos still loading aren't shown in the side panel, so each tile
+  appears once, already in date order.
+- A video that slips through is dropped once its details show a video file name.
+- Shift+click ranges skip videos and photos already selected; if the range can't be
+  worked out, only the clicked photo is selected.
+- Selections made in several tabs never overwrite each other (one stored record per photo).
+- The toolbar button only works on signed-in Google Photos tabs. Its badge counts the
+  selection and turns red when a photo has no location.
+
+**Side panel**
+
+- The grid's columns follow the panel's width; the scroll position survives updates.
+- The viewer stays in sync with the selection: photos added or removed while it's open
+  update the counter and the ←/→ arrows, and it closes if the photo shown is removed.
+- Larger images are sized to the screen's pixel density (800–2048 px). The last 12 are
+  kept in memory and the photos either side are loaded ahead, so ←/→ is instant.
+- Removing a photo in the viewer moves on to the next (older) one, and closes the viewer
+  when none is left.
+- Clear all needs a second click within 3 seconds. It also clears the last export's notes,
+  unless an export is running.
+- "Retry N failed" appears only when some photos' details couldn't be loaded.
+
+**Export**
+
+- Two photos download at a time; the zip is still written oldest first.
+- If the exporting side panel or Google Photos tab goes away, the other panels show
+  "Export stopped" after 60 seconds without progress.
+- Photos still loading or whose details failed are skipped and counted, not a reason to stop.
+
+**Import**
+
+- The zip may hold everything inside one folder, and may be compressed (zips made by
+  other tools).
+- Thumbnails of photos no longer in the selection are deleted from the extension's
+  storage about 10 minutes after they stop being used.
+- Open side panels pass the imported zip to each other, so every tab's panel can show
+  full-size photos without asking. A new import or Clear all in one panel makes the
+  others drop the old zip.
+
 ## CSV columns
 
 `photos.csv` columns:
